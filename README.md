@@ -1,4 +1,4 @@
-# Discord Bot Test
+# Discord Bot
 
 A feature-rich Discord bot built with **Discord.js v14**, featuring YouTube music playback, local AI integration (via Ollama), interactive vote kicks, Tic-Tac-Toe, automated reminders, server moderation commands, and customizable presence settings.
 
