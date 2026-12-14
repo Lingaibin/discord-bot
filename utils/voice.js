@@ -4,6 +4,20 @@ const {
     entersState,
     VoiceConnectionStatus,
 } = require('@discordjs/voice');
+const { MessageFlags } = require('discord.js');
+
+// Music controls belong to the people listening: anyone outside the bot's voice channel is told to join it.
+// Returns true when it has replied with that refusal.
+async function rejectIfNotListening(interaction) {
+    const botChannelId = getVoiceConnection(interaction.guild.id)?.joinConfig.channelId;
+
+    if (!botChannelId || interaction.member.voice.channelId === botChannelId) {
+        return false;
+    }
+
+    await interaction.reply({ content: `Join <#${botChannelId}> to control the music.`, flags: MessageFlags.Ephemeral });
+    return true;
+}
 
 function logVoiceState(connection, oldState, newState) {
     const guildId = connection.joinConfig.guildId;
@@ -76,5 +90,6 @@ async function waitUntilReady(connection, timeoutMs = 60_000) {
 module.exports = {
     attachConnectionHandlers,
     connectToChannel,
+    rejectIfNotListening,
     waitUntilReady,
 };

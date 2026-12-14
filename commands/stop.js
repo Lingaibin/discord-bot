@@ -1,6 +1,7 @@
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const { getVoiceConnection } = require('@discordjs/voice');
 const musicManager = require('../musicManager');
+const { rejectIfNotListening } = require('../utils/voice');
 const { clearAutoLeaveTimer } = require('../utils/autoLeave');
 
 module.exports = {
@@ -13,6 +14,8 @@ module.exports = {
         .setDescription('Stop playback and clear queue'),
 
     async execute(interaction) {
+        if (await rejectIfNotListening(interaction)) return;
+
         const connection =
             getVoiceConnection(interaction.guild.id);
 
@@ -20,7 +23,7 @@ module.exports = {
             return interaction.reply({
                 content:
                     'I am not connected to a voice channel.',
-                ephemeral: true,
+                flags: MessageFlags.Ephemeral,
             });
         }
 

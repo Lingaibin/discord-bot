@@ -1,4 +1,4 @@
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 
 const MAX_REMIND_MS = 24 * 60 * 60 * 1000;
 
@@ -44,7 +44,7 @@ module.exports = {
         if (!choice || choice.ms > MAX_REMIND_MS) {
             return interaction.reply({
                 content: 'Please choose a reminder time within the next 24 hours.',
-                ephemeral: true,
+                flags: MessageFlags.Ephemeral,
             });
         }
 
@@ -65,7 +65,7 @@ module.exports = {
 
         await interaction.reply({
             content: `I'll remind you in **${choice.name}** (<t:${remindAt}:R>):\n> ${message}`,
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
         });
     },
 };

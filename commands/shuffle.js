@@ -1,5 +1,6 @@
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const musicManager = require('../musicManager');
+const { rejectIfNotListening } = require('../utils/voice');
 
 module.exports = {
     category: 'music',
@@ -11,12 +12,14 @@ module.exports = {
         .setDescription('Shuffle the songs in Up Next'),
 
     async execute(interaction) {
+        if (await rejectIfNotListening(interaction)) return;
+
         const count = musicManager.shuffle(interaction.guild.id);
 
         if (count < 2) {
             return interaction.reply({
                 content: 'Need at least 2 songs in Up Next to shuffle.',
-                ephemeral: true,
+                flags: MessageFlags.Ephemeral,
             });
         }
 

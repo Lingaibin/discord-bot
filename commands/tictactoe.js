@@ -6,6 +6,7 @@ const {
     ButtonBuilder,
     ButtonStyle,
     EmbedBuilder,
+    MessageFlags,
 } = require('discord.js');
 const {
     GameManager,
@@ -388,7 +389,7 @@ module.exports = {
         if (!interaction.guild) {
             return interaction.reply({
                 content: 'This command can only be used in a server.',
-                ephemeral: true,
+                flags: MessageFlags.Ephemeral,
             });
         }
 
@@ -434,14 +435,14 @@ async function startChallenge(interaction) {
     if (opponent.bot) {
         return interaction.reply({
             content: 'You cannot challenge a bot. Use `/tictactoe ai` to play against Ollama.',
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
         });
     }
 
     if (opponent.id === challenger.id) {
         return interaction.reply({
             content: 'You cannot challenge yourself.',
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
         });
     }
 
@@ -449,7 +450,7 @@ async function startChallenge(interaction) {
     if (!opponentMember) {
         return interaction.reply({
             content: 'That user is not in this server.',
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
         });
     }
 
@@ -492,11 +493,11 @@ async function startChallenge(interaction) {
     });
 
     if (!created.ok) {
-        return interaction.reply({ content: created.error, ephemeral: true });
+        return interaction.reply({ content: created.error, flags: MessageFlags.Ephemeral });
     }
 
     const { challenge } = created;
-    const reply = await interaction.reply({
+    const { resource } = await interaction.reply({
         content: `${mention(opponent.id)}, you have been challenged!`,
         embeds: [
             buildChallengeEmbed({
@@ -506,10 +507,10 @@ async function startChallenge(interaction) {
             }),
         ],
         components: buildChallengeButtons(challenge.id),
-        fetchReply: true,
+        withResponse: true,
     });
 
-    challenge.meta.messageId = reply.id;
+    challenge.meta.messageId = resource.message.id;
 }
 
 /**
@@ -539,17 +540,17 @@ async function startAiGame(interaction) {
     });
 
     if (!started.ok) {
-        return interaction.reply({ content: started.error, ephemeral: true });
+        return interaction.reply({ content: started.error, flags: MessageFlags.Ephemeral });
     }
 
     const { game, session } = started;
     const players = playersFromSession(session);
 
-    const reply = await interaction.reply({
+    const reply = (await interaction.reply({
         embeds: [buildGameEmbed(game, players)],
         components: buildBoardRows(game),
-        fetchReply: true,
-    });
+        withResponse: true,
+    })).resource.message;
 
     manager.updateSession(game.id, {
         messageId: reply.id,
@@ -569,7 +570,7 @@ async function handleChallengeButton(interaction, action, challengeId) {
     if (!challenge) {
         await interaction.reply({
             content: 'This challenge has ended or is no longer valid.',
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
         });
         return true;
     }
@@ -578,7 +579,7 @@ async function handleChallengeButton(interaction, action, challengeId) {
         if (interaction.user.id !== challenge.opponentId) {
             await interaction.reply({
                 content: 'Only the challenged player can accept.',
-                ephemeral: true,
+                flags: MessageFlags.Ephemeral,
             });
             return true;
         }
@@ -589,7 +590,7 @@ async function handleChallengeButton(interaction, action, challengeId) {
         });
 
         if (!accepted.ok) {
-            await interaction.reply({ content: accepted.error, ephemeral: true });
+            await interaction.reply({ content: accepted.error, flags: MessageFlags.Ephemeral });
             return true;
         }
 
@@ -613,7 +614,7 @@ async function handleChallengeButton(interaction, action, challengeId) {
 
     const declined = manager.declineChallenge(challengeId, interaction.user.id);
     if (!declined.ok) {
-        await interaction.reply({ content: declined.error, ephemeral: true });
+        await interaction.reply({ content: declined.error, flags: MessageFlags.Ephemeral });
         return true;
     }
 
@@ -640,7 +641,7 @@ async function handleChallengeButton(interaction, action, challengeId) {
  */
 async function handleMoveButton(interaction, gameId, position) {
     if (!Number.isInteger(position) || position < 0 || position > 8) {
-        await interaction.reply({ content: 'Invalid move.', ephemeral: true });
+        await interaction.reply({ content: 'Invalid move.', flags: MessageFlags.Ephemeral });
         return true;
     }
 
@@ -648,7 +649,7 @@ async function handleMoveButton(interaction, gameId, position) {
     if (!existing) {
         await interaction.reply({
             content: 'This game has ended or is no longer valid.',
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
         });
         return true;
     }
@@ -656,7 +657,7 @@ async function handleMoveButton(interaction, gameId, position) {
     if (!existing.isPlayer(interaction.user.id)) {
         await interaction.reply({
             content: 'You are not a player in this game.',
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
         });
         return true;
     }
@@ -666,14 +667,14 @@ async function handleMoveButton(interaction, gameId, position) {
     if (sessionBefore?.meta?.aiPlayer && existing.currentPlayerId === sessionBefore.meta.aiPlayer.id) {
         await interaction.reply({
             content: 'Wait for 🤖 Ollama AI to finish its move.',
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
         });
         return true;
     }
 
     const moved = manager.makeMove(gameId, interaction.user.id, position);
     if (!moved.ok) {
-        await interaction.reply({ content: moved.error, ephemeral: true });
+        await interaction.reply({ content: moved.error, flags: MessageFlags.Ephemeral });
         return true;
     }
 

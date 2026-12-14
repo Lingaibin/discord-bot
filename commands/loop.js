@@ -1,5 +1,6 @@
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const musicManager = require('../musicManager');
+const { rejectIfNotListening } = require('../utils/voice');
 
 const MESSAGES = {
     off: '➡️ Loop is off.',
@@ -9,10 +10,12 @@ const MESSAGES = {
 const MODES = Object.keys(MESSAGES);
 
 async function setMode(interaction, mode) {
+    if (await rejectIfNotListening(interaction)) return;
+
     if (!musicManager.setLoop(interaction.guild.id, mode)) {
         return interaction.reply({
             content: 'Nothing is playing. Start a song with /play first.',
-            ephemeral: true,
+            flags: MessageFlags.Ephemeral,
         });
     }
 

@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder, PermissionFlagsBits, MessageFlags } = require('discord.js');
 
 module.exports = {
     category: 'moderation',
@@ -22,16 +22,22 @@ module.exports = {
         const reason = interaction.options.getString('reason') || 'No reason provided';
 
         if (!interaction.member.permissions.has(PermissionFlagsBits.KickMembers)) {
-            return interaction.reply({ content: 'You do not have permission to use this command.', ephemeral: true });
+            return interaction.reply({ content: 'You do not have permission to use this command.', flags: MessageFlags.Ephemeral });
         }
 
         const member = await interaction.guild.members.fetch(targetUser.id).catch(() => null);
         if (!member) {
-            return interaction.reply({ content: 'User not found in the server.', ephemeral: true });
+            return interaction.reply({ content: 'User not found in the server.', flags: MessageFlags.Ephemeral });
+        }
+
+        // kickable only checks the bot's role, so also stop moderators kicking someone at or above their own.
+        if (interaction.user.id !== interaction.guild.ownerId &&
+            member.roles.highest.comparePositionTo(interaction.member.roles.highest) >= 0) {
+            return interaction.reply({ content: 'You cannot kick someone whose highest role is equal to or above yours.', flags: MessageFlags.Ephemeral });
         }
 
         if (!member.kickable) {
-            return interaction.reply({ content: 'I cannot kick this user. They may have higher permissions than me.', ephemeral: true });
+            return interaction.reply({ content: 'I cannot kick this user. They may have higher permissions than me.', flags: MessageFlags.Ephemeral });
         }
 
         try {
@@ -39,7 +45,7 @@ module.exports = {
             await interaction.reply({ content: `Successfully kicked ${targetUser.tag} from the server.\nReason: ${reason}` });
         }catch (error) {
             console.error(`Failed to kick user: ${error}`);
-            return interaction.reply({ content: 'There was an error trying to kick this user.', ephemeral: true });
+            return interaction.reply({ content: 'There was an error trying to kick this user.', flags: MessageFlags.Ephemeral });
         }
     }
 }

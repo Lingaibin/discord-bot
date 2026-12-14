@@ -35,27 +35,21 @@ const deployCommands = async () => {
 const {
   Client,
   GatewayIntentBits,
-  Partials,
   Collection,
   ActivityType,
   PresenceUpdateStatus,
-  Events
+  Events,
+  MessageFlags
 } = require('discord.js');
 
+// The bot only reacts to interactions and voice changes, so it needs no message intents.
+// GuildMembers is privileged; /votekick uses it to count members.
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
     GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildVoiceStates,
   ],
-  partials: [
-    Partials.Channel,
-    Partials.Message,
-    Partials.User,
-    Partials.GuildMember
-  ]
 });
 
 client.commands = new Collection();
@@ -110,6 +104,9 @@ client.once(Events.ClientReady, async () => {
   console.log(`Bot activity set to: ${activityType} ${activityName}`);
 });
 
+// Without a listener, an emitted 'error' event throws and crashes the process.
+client.on(Events.Error, (error) => console.error('Discord client error:', error));
+
 client.on(Events.VoiceStateUpdate, (oldState, newState) => {
   handleVoiceStateUpdate(oldState, newState);
 });
@@ -128,35 +125,16 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 
   if (interaction.isButton()) {
-    if (interaction.customId === 'reset_chat_memory') {
-      const chatMemory = require('./memory');
-      const channelId = interaction.channelId;
-
-      if (chatMemory.has(channelId)) {
-        chatMemory.delete(channelId);
-        return await interaction.reply({
-          content: `🧹 Memory cleared by ${interaction.user.username}! I've forgotten previous messages in this channel.`,
-          ephemeral: false
-        });
-      } else {
-        return await interaction.reply({
-          content: 'Memory is already empty.',
-          ephemeral: true
-        });
-      }
-    }
-
-    const buttonCommands = ['votekick', 'tictactoe', 'play'];
-    for (const name of buttonCommands) {
-      const command = client.commands.get(name);
-      if (!command?.handleButton) continue;
+    // Each command's handleButton returns true when the button is one of its own.
+    for (const command of client.commands.values()) {
+      if (!command.handleButton) continue;
 
       try {
         const handled = await command.handleButton(interaction);
         if (handled) return;
       } catch (error) {
         console.error(error);
-        const payload = { content: 'There was an error processing that button.', ephemeral: true };
+        const payload = { content: 'There was an error processing that button.', flags: MessageFlags.Ephemeral };
         if (interaction.replied || interaction.deferred) {
           await interaction.followUp(payload).catch(() => {});
         } else {
@@ -179,10 +157,12 @@ client.on(Events.InteractionCreate, async interaction => {
     await command.execute(interaction);
   } catch (error) {
     console.error(error);
+    // The interaction may have expired; if this reply throws, the unhandled rejection kills the bot.
+    const payload = { content: 'There was an error while executing this command!', flags: MessageFlags.Ephemeral };
     if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({ content: 'There was an error while executing this command!', ephemeral: true });
+      await interaction.followUp(payload).catch(() => {});
     } else {
-      await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
+      await interaction.reply(payload).catch(() => {});
     }
   }
 });

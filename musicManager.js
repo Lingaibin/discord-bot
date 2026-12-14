@@ -6,7 +6,7 @@ const {
     getVoiceConnection,
 } = require('@discordjs/voice');
 
-const { createAudioStream } = require('./utils/youtube');
+const { createAudioStream, isBotCheck } = require('./utils/youtube');
 const { waitUntilReady } = require('./utils/voice');
 
 // One player + queue per guild so servers never share playback.
@@ -50,6 +50,17 @@ function getGuild(guildId) {
 }
 
 async function playNext(state) {
+    const connection = getVoiceConnection(state.guildId);
+
+    // Kicked from voice or the connection dropped: stop here, or every queued song
+    // would be announced as Now Playing and then fail.
+    if (!connection) {
+        state.queue.length = 0;
+        state.currentSong = null;
+        announce(state, '⏹️ Lost the voice connection, so the queue was cleared. Use /play to start again.');
+        return;
+    }
+
     const finished = state.currentSong;
 
     if (finished && state.loop === 'song' && !state.skipped) {
@@ -74,30 +85,28 @@ async function playNext(state) {
         announce(state, `🎶 Now Playing\n**${title}**\n${url}\nRequested by ${requestedBy}`);
     }
 
+    // Kept locally: /stop during loading sets state.currentSong to null.
+    const song = state.currentSong;
+
     try {
-        const connection = getVoiceConnection(state.guildId);
-
-        if (!connection) {
-            throw new Error('Bot is not connected to a voice channel.');
-        }
-
         await waitUntilReady(connection);
 
-        const { stream, type } = await createAudioStream(state.currentSong.url);
+        const { stream, type } = await createAudioStream(song.url);
 
-        const resource = createAudioResource(stream, {
-            inputType: type,
-            inlineVolume: true,
-        });
+        // No inlineVolume: it would decode and re-encode every song just to apply volume 1.
+        state.player.play(createAudioResource(stream, { inputType: type }));
+    } catch (error) {
+        console.error(`Failed to start playback for "${song.title}":`, error);
+        state.currentSong = null;
 
-        if (resource.volume) {
-            resource.volume.setVolume(1);
+        // The block fails every song, so stop here instead of posting a failure for each one.
+        if (isBotCheck(error)) {
+            state.queue.length = 0;
+            announce(state, `⚠️ YouTube is blocking the bot right now, so **${song.title}** couldn't play and the queue was cleared. Try again later.`);
+            return;
         }
 
-        state.player.play(resource);
-    } catch (error) {
-        console.error(`Failed to start playback for "${state.currentSong.title}":`, error);
-        state.currentSong = null;
+        announce(state, `⚠️ Couldn't play **${song.title}**, skipping it.`);
         await playNext(state);
     }
 }

@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
+const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require("discord.js");
 const ollama = require("../ollama");
 const chatMemory = require("../memory");
 
@@ -30,19 +30,20 @@ module.exports = {
     try {
       // 2. Get AI Response
       const response = await ollama.chat({
-        model: "llama3", 
+        model: process.env.OLLAMA_MODEL || "llama3",
         messages: history,
       });
 
       const reply = response.message.content || "No response generated.";
       history.push({ role: "assistant", content: reply });
 
-      if (history.length > 10) history.shift();
+      // Each call adds 2 messages, so trim to the last 10 rather than dropping just one.
+      if (history.length > 10) history.splice(0, history.length - 10);
 
       // 3. Create the Reset Button
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder()
-          .setCustomId('reset_chat_memory') // This ID is important for index.js
+          .setCustomId('reset_chat_memory') // handled by handleButton below
           .setLabel('Clear Conversation')
           .setStyle(ButtonStyle.Danger)
           .setEmoji('🗑️')
@@ -62,5 +63,17 @@ module.exports = {
       history.pop();
       await interaction.editReply("Error connecting to Ollama.");
     }
+  },
+
+  async handleButton(interaction) {
+    if (interaction.customId !== 'reset_chat_memory') return false;
+
+    if (chatMemory.delete(interaction.channelId)) {
+      await interaction.reply(`🧹 Memory cleared by ${interaction.user.username}! I've forgotten previous messages in this channel.`);
+    } else {
+      await interaction.reply({ content: 'Memory is already empty.', flags: MessageFlags.Ephemeral });
+    }
+
+    return true;
   },
 };

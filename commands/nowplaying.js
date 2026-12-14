@@ -1,4 +1,4 @@
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const musicManager = require('../musicManager');
 const { controls } = require('./play');
 
@@ -23,7 +23,7 @@ module.exports = {
         if (!song) {
             return interaction.reply({
                 content: 'Nothing is playing.',
-                ephemeral: true,
+                flags: MessageFlags.Ephemeral,
             });
         }
 

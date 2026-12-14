@@ -1,5 +1,6 @@
-const { SlashCommandBuilder } = require('discord.js');
+const { SlashCommandBuilder, MessageFlags } = require('discord.js');
 const musicManager = require('../musicManager');
+const { rejectIfNotListening } = require('../utils/voice');
 
 module.exports = {
     category: 'music',
@@ -17,13 +18,15 @@ module.exports = {
                 .setMinValue(1)),
 
     async execute(interaction) {
+        if (await rejectIfNotListening(interaction)) return;
+
         const position = interaction.options.getInteger('position');
         const song = musicManager.remove(interaction.guild.id, position);
 
         if (!song) {
             return interaction.reply({
                 content: `There is no song #${position} in Up Next. Check /queue.`,
-                ephemeral: true,
+                flags: MessageFlags.Ephemeral,
             });
         }
 

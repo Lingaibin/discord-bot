@@ -174,6 +174,12 @@ function ensureYtDlp() {
 // to a deprecated YouTube client that gets 403s and is missing formats.
 const JS_RUNTIME_ARGS = ['--js-runtimes', `node:${process.execPath}`];
 
+// YouTube's anti-bot block ("Sign in to confirm you're not a bot"). It fails every video until it lifts,
+// usually within a few hours.
+function isBotCheck(error) {
+    return /confirm you.re not a bot/i.test(error?.message ?? '');
+}
+
 // A single video, audio only.
 const YT_DLP_ARGS = [
     ...JS_RUNTIME_ARGS,
@@ -403,6 +409,7 @@ function createAudioStream(videoUrl) {
 
 module.exports = {
     createAudioStream,
+    isBotCheck,
     isYouTubeUrl,
     resolveSongs,
 };

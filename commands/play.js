@@ -1,9 +1,9 @@
-const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
 const { getVoiceConnection } = require('@discordjs/voice');
 
 const musicManager = require('../musicManager');
-const { resolveSongs } = require('../utils/youtube');
-const { connectToChannel } = require('../utils/voice');
+const { resolveSongs, isBotCheck } = require('../utils/youtube');
+const { connectToChannel, rejectIfNotListening } = require('../utils/voice');
 const pause = require('./pause');
 const resume = require('./resume');
 const skip = require('./skip');
@@ -47,8 +47,13 @@ module.exports = {
         if (!channel) {
             return interaction.reply({
                 content: 'Join a voice channel first.',
-                ephemeral: true,
+                flags: MessageFlags.Ephemeral,
             });
+        }
+
+        // Joining this channel would pull the bot away from people listening elsewhere. An idle bot may move.
+        if (musicManager.getCurrentSong(interaction.guild.id) && await rejectIfNotListening(interaction)) {
+            return;
         }
 
         await interaction.deferReply();
@@ -90,7 +95,9 @@ module.exports = {
 
             let message = 'Failed to play the requested song.';
 
-            if (error.message?.includes('No results found')) {
+            if (isBotCheck(error)) {
+                message = '⚠️ YouTube is blocking the bot right now, so I couldn\'t load that. Try again later.';
+            } else if (error.message?.includes('No results found')) {
                 message = error.message;
             } else if (error.message?.includes('yt-dlp') || error.message?.includes('YT_DLP')) {
                 message =

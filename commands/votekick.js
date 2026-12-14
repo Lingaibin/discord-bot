@@ -4,6 +4,7 @@ const {
     ButtonBuilder,
     ButtonStyle,
     EmbedBuilder,
+    MessageFlags,
 } = require('discord.js');
 
 const VOTE_DURATION_MS = 60 * 60 * 1000;
@@ -131,33 +132,33 @@ module.exports = {
 
     async execute(interaction) {
         if (!interaction.guild) {
-            return interaction.reply({ content: 'This command can only be used in a server.', ephemeral: true });
+            return interaction.reply({ content: 'This command can only be used in a server.', flags: MessageFlags.Ephemeral });
         }
 
         const targetUser = interaction.options.getUser('target');
         const reason = interaction.options.getString('reason') || 'No reason provided';
 
         if (targetUser.bot) {
-            return interaction.reply({ content: 'You cannot votekick a bot.', ephemeral: true });
+            return interaction.reply({ content: 'You cannot votekick a bot.', flags: MessageFlags.Ephemeral });
         }
 
         if (targetUser.id === interaction.user.id) {
-            return interaction.reply({ content: 'You cannot votekick yourself.', ephemeral: true });
+            return interaction.reply({ content: 'You cannot votekick yourself.', flags: MessageFlags.Ephemeral });
         }
 
         if (targetUser.id === interaction.guild.ownerId) {
-            return interaction.reply({ content: 'You cannot votekick the server owner.', ephemeral: true });
+            return interaction.reply({ content: 'You cannot votekick the server owner.', flags: MessageFlags.Ephemeral });
         }
 
         const targetMember = await interaction.guild.members.fetch(targetUser.id).catch(() => null);
         if (!targetMember) {
-            return interaction.reply({ content: 'That user is not in this server.', ephemeral: true });
+            return interaction.reply({ content: 'That user is not in this server.', flags: MessageFlags.Ephemeral });
         }
 
         if (!targetMember.kickable) {
             return interaction.reply({
                 content: 'That user cannot be kicked (they may have higher permissions than the bot).',
-                ephemeral: true,
+                flags: MessageFlags.Ephemeral,
             });
         }
 
@@ -165,7 +166,7 @@ module.exports = {
             if (vote.guildId === interaction.guild.id && vote.targetId === targetUser.id) {
                 return interaction.reply({
                     content: 'There is already an active votekick for that user.',
-                    ephemeral: true,
+                    flags: MessageFlags.Ephemeral,
                 });
             }
         }
@@ -175,7 +176,7 @@ module.exports = {
         const requiredYes = requiredYesVotes(eligibleCount);
 
         if (requiredYes < 1) {
-            return interaction.reply({ content: 'Not enough members to start a votekick.', ephemeral: true });
+            return interaction.reply({ content: 'Not enough members to start a votekick.', flags: MessageFlags.Ephemeral });
         }
 
         const voteId = `${interaction.guild.id}-${targetUser.id}-${Date.now()}`;
@@ -202,11 +203,11 @@ module.exports = {
             status: 'active',
         });
 
-        const reply = await interaction.reply({
+        const reply = (await interaction.reply({
             embeds: [embed],
             components: [row],
-            fetchReply: true,
-        });
+            withResponse: true,
+        })).resource.message;
 
         const timeout = setTimeout(async () => {
             const vote = activeVotes.get(voteId);
@@ -250,28 +251,28 @@ module.exports = {
 
         const vote = activeVotes.get(voteId);
         if (!vote) {
-            await interaction.reply({ content: 'This vote has ended or is no longer valid.', ephemeral: true });
+            await interaction.reply({ content: 'This vote has ended or is no longer valid.', flags: MessageFlags.Ephemeral });
             return true;
         }
 
         if (interaction.guild.id !== vote.guildId) {
-            await interaction.reply({ content: 'This vote belongs to another server.', ephemeral: true });
+            await interaction.reply({ content: 'This vote belongs to another server.', flags: MessageFlags.Ephemeral });
             return true;
         }
 
         if (interaction.user.bot) {
-            await interaction.reply({ content: 'Bots cannot vote.', ephemeral: true });
+            await interaction.reply({ content: 'Bots cannot vote.', flags: MessageFlags.Ephemeral });
             return true;
         }
 
         const voterMember = await interaction.guild.members.fetch(interaction.user.id).catch(() => null);
         if (!voterMember || voterMember.user.bot) {
-            await interaction.reply({ content: 'Only non-bot members can vote.', ephemeral: true });
+            await interaction.reply({ content: 'Only non-bot members can vote.', flags: MessageFlags.Ephemeral });
             return true;
         }
 
         if (interaction.user.id === vote.targetId) {
-            await interaction.reply({ content: 'The target cannot vote in their own votekick.', ephemeral: true });
+            await interaction.reply({ content: 'The target cannot vote in their own votekick.', flags: MessageFlags.Ephemeral });
             return true;
         }
 

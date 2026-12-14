@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
+const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 
 const CATEGORY_ORDER = ['music', 'ai', 'games', 'moderation', 'utility', 'developer'];
 const CATEGORY_LABELS = {
@@ -135,7 +135,7 @@ module.exports = {
             if (!match) {
                 return interaction.reply({
                     content: `Unknown command \`${query}\`. Use \`/help\` to see all commands.`,
-                    ephemeral: true,
+                    flags: MessageFlags.Ephemeral,
                 });
             }
 

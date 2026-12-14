@@ -12,6 +12,7 @@ A feature-rich Discord bot built with **Discord.js v14**, featuring YouTube musi
 - **Playlists & Mixes:** A link with `list=` queues up to 25 songs, starting from the video you clicked (works for playlists and YouTube Mixes). Private or invalid lists fall back to the single video.
 - **Queue controls:** Loop the current song or the whole queue, shuffle Up Next, or remove a song by its number in `/queue`. `/skip` still moves on while a song is looping.
 - **Control buttons:** `/play` and `/nowplaying` replies have ⏯️ pause/resume, ⏭️ skip, ⏹️ stop and 🔁 loop (cycles off → song → queue) buttons. Each one does the same thing as its slash command.
+- **Listeners only:** Commands and buttons that change playback only work for people in the bot's voice channel. `/play` from another channel can move the bot only when nothing is playing.
 - **Auto-leave:** The bot leaves the voice channel 60 seconds after the last human member leaves.
 - **Powered by yt-dlp:** Audio is streamed via [yt-dlp](https://github.com/yt-dlp/yt-dlp) and transcoded to Opus for Discord voice. The binary downloads automatically to `bin/` on first play and updates to the latest release each time the bot starts. On macOS the bot uses yt-dlp's unpacked build (`bin/yt-dlp_macos/`), which starts in ~0.2 s instead of ~7.5 s; other platforms use the single-file `bin/yt-dlp` (or set `YT_DLP_PATH` to use a system install, which you must keep up to date yourself). Node.js is passed to yt-dlp as its JavaScript runtime, which YouTube now requires.
 
@@ -40,7 +41,7 @@ A feature-rich Discord bot built with **Discord.js v14**, featuring YouTube musi
 - **Relative Timestamps:** Uses Discord's dynamic timestamp syntax so you can see exactly when you will be reminded in relative time (e.g., *in 15 minutes*).
 
 ### 🛠️ Server Moderation & Utilities
-- **Kick/Ban (`/kick`, `/ban`):** Perform quick, permission-checked moderation actions with reasons directly through slash commands.
+- **Kick/Ban (`/kick`, `/ban`):** Perform quick, permission- and role-checked moderation actions (you can't kick or ban someone whose top role is equal to or above yours) with reasons directly through slash commands.
 - **Latency Check (`/ping`):** View bot latency and Discord API gateway ping times.
 - **Custom Presence:** Configure bot status (online, idle, dnd, invisible) and activity (Playing, Watching, Listening, etc.) dynamically via configuration.
 
@@ -49,7 +50,7 @@ A feature-rich Discord bot built with **Discord.js v14**, featuring YouTube musi
 ## 🛠️ Prerequisites
 
 Before you start, make sure you have the following installed:
-- [Node.js](https://nodejs.org/) (v16.11.0 or higher recommended)
+- [Node.js](https://nodejs.org/) (v22.12.0 or higher, required by `@discordjs/voice`)
 - [Ollama](https://ollama.com/) (for AI chat features)
 - A Discord Developer Account to create and register your bot application.
 
@@ -79,13 +80,17 @@ ACTIVITY_NAME="over the server"
 
 # Optional: path to a system yt-dlp binary (defaults to the auto-downloaded copy in bin/)
 # YT_DLP_PATH=/usr/local/bin/yt-dlp
+
+# Optional: Ollama server and model for /chat and the tic-tac-toe AI
+# OLLAMA_HOST=http://127.0.0.1:11434
+# OLLAMA_MODEL=llama3
 ```
 > **How to get credentials:**
 > - Go to the [Discord Developer Portal](https://discord.com/developers/applications).
 > - Create a new application and add a **Bot** user.
 > - Grab your **Token** from the Bot tab (this is `BOT_TOKEN`).
 > - Grab your **Application ID** from the General Information tab (this is `CLIENT_ID`).
-> - Under **Privileged Gateway Intents**, enable **Guild Members**, **Guild Messages**, and **Message Content** intents.
+> - Under **Privileged Gateway Intents**, enable the **Server Members** intent (used by `/votekick` to count members). Message Content is not needed.
 > - Invite the bot with **Connect** and **Speak** permissions if you plan to use music commands.
 
 ### 3. Start Local AI (Ollama)
@@ -96,7 +101,15 @@ ollama pull llama3
 
 # Verify Ollama is running locally on port 11434 (default)
 ```
-*Note: If you want to use a different model, edit the model name in [commands/chat.js].*
+*Note: To use a different model or a remote Ollama server, set `OLLAMA_MODEL` / `OLLAMA_HOST` in `.env`.*
+
+---
+
+## 🩺 Troubleshooting
+
+**Songs skip straight away / "YouTube is blocking the bot right now"**: YouTube has flagged your network and answers every request with *"Sign in to confirm you're not a bot"* (the console shows this error). It usually clears up by itself within a few hours. A burst of requests in a short time is a common trigger; switching networks (e.g. a phone hotspot) also gets around it.
+
+Check whether it has lifted: `bin/yt-dlp_macos/yt-dlp_macos --simulate "https://www.youtube.com/watch?v=dQw4w9WgXcQ"` (`bin/yt-dlp` on other platforms).
 
 ---
 
@@ -151,6 +164,7 @@ On the first `/play` command, the bot will download yt-dlp into `bin/` (`bin/yt-
 │           ├── Player.js       # Shared player shape
 │           ├── HumanPlayer.js  # Discord human
 │           └── OllamaPlayer.js # AI opponent (reuses ../ollama.js)
+├── test/                  # node:test checks, run with `npm test`
 ├── utils/
 │   ├── autoLeave.js       # Auto-leave voice channel when empty
 │   ├── voice.js           # Voice channel connection helpers

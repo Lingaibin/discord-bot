@@ -36,7 +36,7 @@ const DIFFICULTY = Object.freeze({
 });
 
 /** Same default model as `/chat`. */
-const DEFAULT_OLLAMA_MODEL = 'llama3';
+const DEFAULT_OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'llama3';
 
 const AI_DISPLAY_NAME = '🤖 Ollama AI';
 
