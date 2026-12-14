@@ -164,7 +164,6 @@ On the first `/play` command, the bot will download yt-dlp into `bin/` (`bin/yt-
 │           ├── Player.js       # Shared player shape
 │           ├── HumanPlayer.js  # Discord human
 │           └── OllamaPlayer.js # AI opponent (reuses ../ollama.js)
-├── test/                  # node:test checks, run with `npm test`
 ├── utils/
 │   ├── autoLeave.js       # Auto-leave voice channel when empty
 │   ├── voice.js           # Voice channel connection helpers
